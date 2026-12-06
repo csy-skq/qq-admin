@@ -76,6 +76,32 @@ if (ID_ROOT) {
 
 const REDMI_BRIDGE = process.env.REDMI_BRIDGE || '/opt/lagrange/qq_bridge.js';
 
+// ---- bridge 候选路径（静态快照场景下从工作区找） ----
+const BRIDGE_CANDIDATES = [
+  REDMI_BRIDGE,
+  path.join(__dirname, '..', 'qq_bridge.js'),
+  path.join(__dirname, '..', 'qq_bridge_redmi.js'),
+  path.join(__dirname, 'qq_bridge.js'),
+];
+
+// ---- DeepSeek 配置 ----
+const DEEPSEEK_API = process.env.DEEPSEEK_API || 'https://api.deepseek.com/v1/chat/completions';
+const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-v4-flash';
+
+// 从环境变量或 qq_bridge.js 里取 DeepSeek Key（服务端持有，不外泄）
+function readDeepSeekKey() {
+  if (process.env.DEEPSEEK_KEY) return process.env.DEEPSEEK_KEY;
+  for (const c of BRIDGE_CANDIDATES) {
+    if (!fs.existsSync(c)) continue;
+    try {
+      const src = fs.readFileSync(c, 'utf8');
+      const m = src.match(/const\s+DEEPSEEK_KEY\s*=\s*process\.env\.DEEPSEEK_KEY\s*\|\|\s*'([^']*)'/);
+      if (m && m[1] && !m[1].startsWith('REPLACE_ME')) return m[1];
+    } catch (e) { /* 忽略 */ }
+  }
+  return '';
+}
+
 // 静态资源查找目录：本目录 → 上级目录（仓库根）
 const STATIC_DIRS = [__dirname, path.join(__dirname, '..')];
 
@@ -147,14 +173,6 @@ function loadQqbot() {
     bindings: raw.bindings || {},
   };
 }
-
-// ---- bridge 候选路径（静态快照场景下从工作区找） ----
-const BRIDGE_CANDIDATES = [
-  REDMI_BRIDGE,
-  path.join(__dirname, '..', 'qq_bridge.js'),
-  path.join(__dirname, '..', 'qq_bridge_redmi.js'),
-  path.join(__dirname, 'qq_bridge.js'),
-];
 
 function loadBridgeConsts() {
   const out = { available: false, path: REDMI_BRIDGE, ALLOW_UIDS: [], SELF_ID: '', keys: {} };
@@ -447,6 +465,36 @@ async function handle(req, res) {
       const b1 = backupFile(P && P.cards);
       const b2 = backupFile(P && P.qqbot);
       return sendJSON(res, 200, { ok: true, cards: b1, qqbot: b2 });
+    }
+
+    // ---------- DeepSeek 代理（实时模式，密钥不出服务端） ----------
+    if (p === '/api/chat' && req.method === 'POST') {
+      const body = JSON.parse(await readBody(req) || '{}');
+      const messages = Array.isArray(body.messages) ? body.messages : [];
+      if (!messages.length) throw new Error('缺少 messages');
+      const key = readDeepSeekKey();
+      if (!key) throw new Error('未找到 DeepSeek API Key（检查 qq_bridge.js 或环境变量 DEEPSEEK_KEY）');
+
+      const payload = {
+        model: body.model || DEEPSEEK_MODEL,
+        messages,
+        stream: false,
+        max_tokens: Number(body.max_tokens) || 2048,
+        temperature: typeof body.temperature === 'number' ? body.temperature : 0.7,
+      };
+
+      const upstream = await fetch(DEEPSEEK_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+        body: JSON.stringify(payload),
+      });
+      const raw = await upstream.text();
+      let j;
+      try { j = JSON.parse(raw); } catch (e) { throw new Error('DeepSeek 返回非 JSON: ' + raw.slice(0, 200)); }
+      if (!upstream.ok) {
+        throw new Error('DeepSeek HTTP ' + upstream.status + ': ' + (j.error && j.error.message || raw.slice(0, 200)));
+      }
+      return sendJSON(res, 200, j);
     }
 
     // ---------- 导出静态快照（供 GitHub Pages 使用，已脱敏） ----------
