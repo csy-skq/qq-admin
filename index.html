@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5.0">
+<meta name="theme-color" content="#2f8f4e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>QQ 陪聊 · 配置控制台</title>
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -12,21 +15,20 @@
   <div class="brand">
     <div class="logo">管</div>
     <div class="brand-text">
-      <strong>QQ 陪聊 · 配置控制台</strong>
+      <strong>QQ 陪聊 · 控制台</strong>
       <small id="identPath">加载中…</small>
     </div>
   </div>
   <div class="top-actions">
     <span class="tag" id="modeTag">检测中…</span>
-    <span class="stat" id="statCards">—</span>
-    <span class="stat" id="statPending">—</span>
-    <button class="btn ghost" onclick="reload()">↻ 刷新</button>
-    <button class="btn ghost" onclick="doBackup()">备份</button>
+    <button class="btn ghost sm" onclick="reload()">↻</button>
   </div>
 </header>
 
 <nav class="tabs">
-  <button class="tab active" data-tab="card">角色卡</button>
+  <button class="tab active" data-tab="tools">概览</button>
+  <button class="tab" data-tab="chat">💬 对话</button>
+  <button class="tab" data-tab="card">角色卡</button>
   <button class="tab" data-tab="qqbot">QQ Bot</button>
   <button class="tab" data-tab="bridge">qq_bridge</button>
   <button class="tab" data-tab="pending">待应用 <span class="badge" id="pendingBadge">0</span></button>
@@ -34,8 +36,70 @@
 
 <main id="main">
 
+  <!-- ============ 概览 / 工具 ============ -->
+  <section class="page active" id="page-tools">
+    <div class="panel">
+      <div class="card-head">
+        <h2>运行状态</h2>
+        <button class="btn ghost sm" onclick="reload()">↻ 刷新</button>
+      </div>
+      <div id="overviewBox" class="muted">加载中…</div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>快捷工具</h2>
+      <div class="tools" id="toolsBox"></div>
+    </div>
+
+    <div class="panel" style="margin-top:16px">
+      <h2>诊断</h2>
+      <div id="diagBox" class="muted">加载中…</div>
+    </div>
+  </section>
+
+  <!-- ============ DeepSeek 对话 ============ -->
+  <section class="page" id="page-chat">
+    <div class="chat-wrap">
+      <div class="chat-head">
+        <span class="dot"></span>
+        <span class="nm">DeepSeek 对话</span>
+        <span class="md" id="chatModel">deepseek</span>
+        <span class="sp">
+          <button class="btn ghost sm" onclick="chatClear()">清空</button>
+          <button class="btn ghost sm" onclick="chatExport()">导出</button>
+        </span>
+      </div>
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-input">
+        <div class="chat-opts">
+          <label>人格
+            <select id="chatPersona">
+              <option value="">无（默认助手）</option>
+              <option value="card">沈不渝（角色卡）</option>
+              <option value="system">自定义 system</option>
+            </select>
+          </label>
+          <label>温度
+            <select id="chatTemp">
+              <option value="0.3">0.3 严谨</option>
+              <option value="0.7" selected>0.7 均衡</option>
+              <option value="0.9">0.9 发散</option>
+              <option value="1.2">1.2 创意</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="chatShowThink"> 显示思考</label>
+        </div>
+        <div class="chat-row">
+          <textarea id="chatInput" rows="1" placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <button class="btn primary" id="chatSend" onclick="chatSend()">发送</button>
+        </div>
+        <div class="hint" id="chatHint" style="margin-top:7px"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 角色卡 ============ -->
-  <section class="page active" id="page-card">
+  <section class="page" id="page-card">
     <div class="layout">
       <aside class="card-list" id="cardList">
         <div class="muted">加载中…</div>
@@ -113,7 +177,7 @@
 
       <div class="actions">
         <button class="btn primary" onclick="applyQqbot()">提交到待应用队列</button>
-        <span class="hint">提示：角色卡走 <code>characterSelection</code>；此处指令会叠加在角色卡之上</span>
+        <span class="hint">角色卡走 <code>characterSelection</code>；此处指令会叠加在角色卡之上</span>
       </div>
     </div>
   </section>
@@ -121,7 +185,10 @@
   <!-- ============ qq_bridge ============ -->
   <section class="page" id="page-bridge">
     <div class="panel">
-      <h2>qq_bridge.js 关键常量</h2>
+      <div class="card-head">
+        <h2>qq_bridge.js 关键常量</h2>
+        <button class="btn ghost sm" onclick="reload()">↻ 刷新</button>
+      </div>
       <div id="bridgeInfo" class="muted">加载中…</div>
     </div>
   </section>
