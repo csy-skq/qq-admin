@@ -20,6 +20,23 @@ bash panelctl.sh status|stop|restart
 | `PANEL_PORT` | `8788` | 监听端口 |
 | `OPERIT_ROOT` | `/data/user/0/app.operit/files/runtime/identities` | 宿主 identity 根目录（自动挑选最新的 identity） |
 | `REDMI_BRIDGE` | `/opt/lagrange/qq_bridge.js` | Redmi 上 `qq_bridge.js` 的路径 |
+| `DEEPSEEK_KEY` | 从 `qq_bridge.js` 里读 | DeepSeek 密钥（对话板块用） |
+| `DEEPSEEK_API` | `https://api.deepseek.com/v1/chat/completions` | DeepSeek 接口地址 |
+| `DEEPSEEK_MODEL` | `deepseek-v4-flash` | 模型名 |
+
+## DeepSeek 对话
+
+`POST /api/chat` 是**服务端代理**，密钥不会进入浏览器：
+
+```bash
+curl -X POST http://127.0.0.1:8788/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"你好"}],"temperature":0.7,"max_tokens":2048}'
+```
+
+密钥查找顺序：`process.env.DEEPSEEK_KEY` → `qq_bridge.js` 里的 `const DEEPSEEK_KEY = ...`（跳过 `REPLACE_ME` 占位符）。
+
+> 注意：DeepSeek 的 `deepseek-v4-flash` 是推理模型，`max_tokens` 会被 `reasoning_tokens` 占用一部分。**不要设得太小**（低于 512 可能出现回复为空），默认 2048。
 
 未找到 `REDMI_BRIDGE` 时会自动回退到仓库内的 `qq_bridge.js` / `qq_bridge_redmi.js`
 （优先选含 `ALLOW_UIDS` 白名单的那份）。
@@ -72,6 +89,7 @@ server/
 | POST | `/api/backup` | 备份当前配置 |
 | POST | `/api/write-direct` | 直写（仅 qqbot.json，有风险） |
 | GET | `/api/export-snapshot` | 导出**脱敏**后的静态快照 |
+| POST | `/api/chat` | **DeepSeek 代理**（密钥留在服务端，不进浏览器） |
 
 ## 安全
 
