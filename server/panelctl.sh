@@ -13,8 +13,9 @@ is_running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 do_start() {
   if is_running; then echo "已在运行 (PID $(cat "$PIDFILE"))"; return 0; fi
   cd "$PANEL_DIR"
-  setsid nohup node server.js > "$LOGFILE" 2>&1 &
+  setsid nohup node server.js > "$LOGFILE" 2>&1 < /dev/null &
   echo $! > "$PIDFILE"
+  disown 2>/dev/null || true
   sleep 2
   if is_running; then
     echo "启动成功 (PID $(cat "$PIDFILE"))  http://0.0.0.0:$PORT"
@@ -25,13 +26,14 @@ do_start() {
 
 do_stop() {
   if is_running; then
-    kill "$(cat "$PIDFILE")" 2>/dev/null
+    PID="$(cat "$PIDFILE")"
+    # 只杀自己的 PID —— 绝不用 pkill -f，避免误杀整个 proot 会话
+    kill "$PID" 2>/dev/null
     sleep 1
-    pkill -f "node server.js" 2>/dev/null
+    kill -9 "$PID" 2>/dev/null
     rm -f "$PIDFILE"
-    echo "已停止"
+    echo "已停止 (PID $PID)"
   else
-    pkill -f "node server.js" 2>/dev/null
     rm -f "$PIDFILE"
     echo "未在运行"
   fi
